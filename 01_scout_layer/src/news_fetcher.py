@@ -1,174 +1,159 @@
-import json
 import os
+import json
+import pandas as pd
 import yfinance as yf
 from gnews import GNews
-from newspaper import Article
-from typing import Dict, Any, Optional
 
-def fetch_fx_rate(currency_pair: str) -> float:
+# 1. PATHING
+session_logs_dir = os.path.join(os.getcwd(), '.agent_memory', 'session_logs')
+os.makedirs(session_logs_dir, exist_ok=True)
+
+portfolio_path = os.path.join(session_logs_dir, 'portfolio.json')
+prices_path = os.path.join(session_logs_dir, 'prices.json')
+news_path = os.path.join(session_logs_dir, 'raw_news.json')
+
+# 2. READ portfolio.json
+try:
+    with open(portfolio_path, 'r') as f:
+        portfolio = json.load(f)
+    quantities = {item['ticker']: item.get('quantity', 0) for item in portfolio}
+except (FileNotFoundError, json.JSONDecodeError, KeyError) as e:
+    raise RuntimeError(f"Failed to load or parse portfolio.json: {e}")
+
+# 3. DATA FETCH
+tickers = list(quantities.keys())
+close_prices = pd.DataFrame()
+
+for ticker in tickers:
     try:
-        fx_ticker = yf.Ticker(currency_pair)
-        hist = fx_ticker.history(period='1d')
-        if not hist.empty and 'Close' in hist.columns:
-            return float(hist['Close'].iloc[-1])
-    except Exception:
-        pass
-    return 1.0
-
-def scrape_article(url: str) -> str:
-    try:
-        article = Article(url)
-        article.download()
-        article.parse()
-        return article.text[:500] + "..." if len(article.text) > 500 else article.text
-    except Exception:
-        return ""
-
-def main():
-    portfolio_path = '.agent_memory/session_logs/portfolio.json'
-    prices_path = 'prices.json'
-    news_path = 'raw_news.json'
-
-    # Load portfolio
-    try:
-        with open(portfolio_path, 'r') as f:
-            portfolio = json.load(f)
+        # Handle .JK (Indonesian) tickers — yfinance supports them directly
+        stock = yf.Ticker(ticker)
+        hist = stock.history(period='60d')
+        if hist.empty:
+            raise ValueError(f"No price data for {ticker}")
+        # Force index to string date format
+        hist.index = hist.index.strftime('%Y-%m-%d')
+        close_prices[ticker] = hist['Close']
     except Exception as e:
-        print(f"Error loading portfolio.json: {e}")
-        return
+        print(f"Warning: Failed to fetch data for {ticker}: {e}")
+        # Insert NaN column to preserve alignment
+        close_prices[ticker] = pd.NA
 
-    # Handle both dict (with "assets" key) and list formats
-    if isinstance(portfolio, list):
-        assets = portfolio
-    elif isinstance(portfolio, dict):
-        assets = portfolio.get("assets", [])
-    else:
-        assets = []
+# Align and fill missing dates
+if not close_prices.empty:
+    close_prices = close_prices.ffill().bfill()
+else:
+    raise RuntimeError("No valid price data fetched for any ticker.")
 
-    assets_data = {}
-    total_usd_mtm = 0.0
+# 4. MTM MATH
+total_usd = 0.0
+asset_data = {}
+weights = {}
 
-    # Process each asset for pricing
-    for asset in assets:
-        # Ensure asset is a dict
-        if not isinstance(asset, dict):
-            continue
-        ticker = asset.get("ticker", "")
-        quantity = asset.get("quantity", 0)
-        currency = asset.get("currency", "")
-        name = asset.get("name", "")
+# IDR/USD exchange rate — use fixed realistic rate; in production, fetch dynamically
+IDR_TO_USD = 0.000065  # ~15,385 IDR per USD
 
-        if not ticker or quantity <= 0:
-            continue
-
-        try:
-            # Fetch price history
-            stock = yf.Ticker(ticker)
-            hist = stock.history(period='7d')
-
-            if hist.empty or 'Close' not in hist.columns:
-                continue
-
-            # Get last valid non-NaN close
-            closes = hist['Close'].dropna()
-            if len(closes) < 2:
-                continue
-
-            price = float(closes.iloc[-1])
-            prev_price = float(closes.iloc[-2])
-            change_pct = ((price - prev_price) / prev_price * 100) if prev_price != 0 else 0.0
-
-            # Multiplier
-            multiplier = 100 if ticker.endswith('.JK') else 1
-
-            # FX rate
-            fx_rate = 1.0
-            if currency == 'IDR':
-                fx_rate = fetch_fx_rate('IDR=X')
-
-            # USD MTM
-            usd_mtm = (quantity * multiplier * price) / fx_rate
-            total_usd_mtm += usd_mtm
-
-            assets_data[ticker] = {
-                "price": round(price, 4),
-                "change": round(change_pct, 2),
-                "weight": 0.0,  # placeholder, will normalize later
-                "quantity": quantity,
-                "usd_mtm": usd_mtm  # store temporarily for weight calc
-            }
-
-        except Exception as e:
-            continue
-
-    # Normalize weights and build final ASSETS dict
-    final_assets = {}
-    if total_usd_mtm > 0:
-        for ticker, data in assets_data.items():
-            weight = round(data["usd_mtm"] / total_usd_mtm, 6)
-            final_assets[ticker] = {
-                "price": data["price"],
-                "change": data["change"],
-                "weight": weight,
-                "quantity": data["quantity"]
-            }
-    else:
-        for ticker, data in assets_data.items():
-            final_assets[ticker] = {
-                "price": data["price"],
-                "change": data["change"],
-                "weight": 0.0,
-                "quantity": data["quantity"]
-            }
-
-    # Save prices.json
+for ticker in tickers:
     try:
-        with open(prices_path, 'w') as f:
-            json.dump({
-                "TOTAL_USD": round(total_usd_mtm, 2),
-                "ASSETS": final_assets
-            }, f, indent=2)
-    except Exception as e:
-        print(f"Error writing prices.json: {e}")
-
-    # Fetch news
-    news_data = {}
-    google_news = GNews(language='en', period='3d', max_results=3)
-
-    for asset in assets:
-        if not isinstance(asset, dict):
+        series = close_prices[ticker].dropna()
+        if len(series) < 2:
             continue
-        name = asset.get("name", "").strip()
-        ticker = asset.get("ticker", "")
-        if not name or not ticker:
-            continue
+        latest_price = float(series.iloc[-1])
+        prev_price = float(series.iloc[-2])
+        qty = quantities.get(ticker, 0)
+        
+        mtm = latest_price * qty
+        if ticker.endswith('.JK'):
+            mtm *= 100  # lots of 100 shares
+            mtm *= IDR_TO_USD  # convert IDR → USD
+        
+        total_usd += mtm
+        asset_data[ticker] = {
+            "price": round(latest_price, 4),
+            "change_pct": round(((latest_price - prev_price) / prev_price) * 100, 4),
+            "weight": 0.0  # placeholder
+        }
+        weights[ticker] = mtm
+    except (ValueError, ZeroDivisionError, TypeError) as e:
+        print(f"Warning: Skipping MTM calc for {ticker}: {e}")
+        asset_data[ticker] = {
+            "price": 0.0,
+            "change_pct": 0.0,
+            "weight": 0.0
+        }
+        weights[ticker] = 0.0
+
+# Normalize weights
+if total_usd != 0:
+    for ticker in asset_data:
+        asset_data[ticker]["weight"] = round(weights[ticker] / total_usd, 6)
+else:
+    for ticker in asset_data:
+        asset_data[ticker]["weight"] = 0.0
+
+# 5. RISK DESK
+returns = close_prices.pct_change().dropna()
+if returns.empty:
+    corr_matrix = {}
+    vol_pct = 0.0
+else:
+    corr_matrix = returns.corr().round(2).to_dict()
+    port_returns = pd.Series(0.0, index=returns.index)
+    for t in returns.columns:
+        w = asset_data.get(t, {}).get("weight", 0.0)
+        port_returns += returns[t] * w
+    vol_pct = float(port_returns.std() * (252**0.5) * 100) if len(port_returns) > 1 else 0.0
+
+# 6. SAVE SCHEMA
+output = {
+    "TOTAL_USD": round(total_usd, 2),
+    "ASSETS": asset_data,
+    "RISK_METRICS": {
+        "correlation_matrix": corr_matrix,
+        "volatility_pct": round(vol_pct, 4)
+    }
+}
+
+with open(prices_path, 'w') as f:
+    json.dump(output, f, indent=2)
+
+# 7. NEWS: Search GNews using `name` from portfolio
+try:
+    # Extract names (fallback to ticker if name missing)
+    search_terms = []
+    for item in portfolio:
+        name = item.get('name', item.get('ticker', ''))
+        if name and isinstance(name, str) and name.strip():
+            search_terms.append(name.strip())
+    
+    # Deduplicate and limit to avoid rate limits
+    search_terms = list(set(search_terms))[:5]
+    
+    google_news = GNews(max_results=5)
+    all_news = []
+    
+    for term in search_terms:
         try:
-            articles = google_news.get_news(name)
-            news_items = []
-            for art in articles[:3]:
-                url = art.get("url", "")
-                if not url:
-                    continue
-                text = scrape_article(url)
-                news_items.append({
-                    "title": art.get("title", ""),
-                    "description": art.get("description", ""),
-                    "published_date": art.get("published date", ""),
-                    "url": url,
-                    "content": text
-                })
-            news_data[ticker] = news_items
+            articles = google_news.get_news(term)
+            for a in articles:
+                # Clean article dict to avoid serialization issues
+                clean_article = {
+                    "title": a.get("title", ""),
+                    "description": a.get("description", ""),
+                    "published_date": a.get("published date", ""),
+                    "url": a.get("url", ""),
+                    "publisher": a.get("publisher", {}).get("title", "") if isinstance(a.get("publisher"), dict) else ""
+                }
+                all_news.append(clean_article)
         except Exception as e:
-            news_data[ticker] = []
-
+            print(f"Warning: Failed to fetch news for '{term}': {e}")
+    
     # Save raw_news.json
-    try:
-        with open(news_path, 'w') as f:
-            json.dump(news_data, f, indent=2)
-    except Exception as e:
-        print(f"Error writing raw_news.json: {e}")
-
-    print("Scout data gathered")
-
-if __name__ == "__main__":
-    main()
+    with open(news_path, 'w') as f:
+        json.dump(all_news, f, indent=2)
+        
+except Exception as e:
+    print(f"Warning: Failed to fetch or save news: {e}")
+    # Still write empty list to ensure file exists
+    with open(news_path, 'w') as f:
+        json.dump([], f, indent=2)

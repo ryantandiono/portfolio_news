@@ -112,57 +112,17 @@ if __name__ == "__main__":
             json.dump(dummy_portfolio, f, indent=4)
         print(f"📝 Created/Updated sample {portfolio_path}")
 
-    # TASK 1: THE SCOUT (Smart Multipliers & Explicit News Queries)
-    scout_task = """
-    Write a Python script using yfinance and GNews.
-    1. Read '.agent_memory/session_logs/portfolio.json'.
-    2. For each ticker, fetch 7 days of history (period='7d').
-    3. PRICE: Get 'price' from the last valid non-NaN close (iloc[-1]) and 'prev_price' from iloc[-2] for % change.
-    4. MULTIPLIER: Use 100 ONLY if the ticker ends in '.JK'. For all others, use 1.
-    5. FX: If 'currency' is 'IDR', fetch 'IDR=X' to get the rate. 
-    6. USD MTM: Calculate usd_mtm = (quantity * multiplier * price) / (fx_rate if IDR else 1).
-    7. SAVE: Write to 'prices.json' as {"TOTAL_USD": sum_mtm, "ASSETS": {"TICKER": {"price": p, "change": c, "weight": usd_mtm/sum_mtm, "quantity": q}}}.
-    8. NEWS: Search GNews using the exact string in the 'name' field (period='3d', max_results=3). Scrape with newspaper3k. Save to 'raw_news.json'.
-    9. Print 'Scout data gathered'.
-    """
+    # TASK 1: THE SCOUT
+    scout_task = "Generate the Python script to fetch the market data and calculate risk metrics. Strictly follow the math, pathing, and JSON schema directives defined in your scout_rules."
+    
     if ensure_and_run("Scout", scout_task, "01_scout_layer/src/news_fetcher.py"):
         
-        # TASK 2: THE EDITOR (Balanced Synthesis, Fallback & Explicit API)
-        editor_task = """
-        Write a Python script using ONLY the modern OpenAI v1.0.0+ syntax.
-        1. Read 'prices.json' into `prices_data`, and 'raw_news.json' into `news_data`. If 'raw_news.json' is missing or empty, set `news_data = "No news found."`
-        2. TOP SECTION: Construct a string variable called `final_text`. Start it with: '**MARKET SNAPSHOT | {today_date}**\\nTotal Portfolio Value: ${prices_data["TOTAL_USD"]:,.2f}\\n\\n'
-        3. ASSETS LOOP: `for ticker, asset in prices_data.get("ASSETS", {}).items():`
-           Append exactly: '* **{ticker}** ({weight*100:.1f}%): {price:,.2f} ({change:+.2f}%)\\n'
-        4. SEPARATOR: Append '\\n---\\n\\n### INSTRUMENT SUMMARIES\\n\\n' to `final_text`.
-        5. SYSTEM PROMPT: 'You are a Portfolio Manager. Write a 1-2 sentence summary of recent news/sentiment for each of the core assets in the portfolio based on the provided news data. Translate any Bahasa Indonesia news to English.
-           Use EXACTLY this format:
-           **[TICKER]** | [🟢 Bullish / 🔴 Bearish / ⚪ Neutral]
-           [1-2 sentence PM summary]
-           
-           CRITICAL FALLBACK: If the provided news data is empty or lacks specific information for an asset, use your internal knowledge to summarize the general market sentiment for that asset. Do NOT output a blank response.'
-        6. CALL AI: You MUST initialize the client exactly like this: `client = OpenAI(api_key=os.getenv("POE_API_KEY"), base_url="https://dashscope-intl.aliyuncs.com/compatible-mode/v1")`. Do NOT check for or use OPENAI_API_KEY. Call `client.chat.completions.create(model="qwen-max", ...)` passing `str(news_data)` as the user message.
-        7. FAIL-SAFE: `ai_response = response.choices[0].message.content`. If `not ai_response` or `ai_response.strip() == ""`, set `ai_response = "⚠️ AI returned an empty string. Fallback triggered."`
-        8. ARCHIVE PATHS: Extract the current timestamp in the format `YYYY-MM-DD_HH-MM`.
-           Define main paths: `newsletter_path = '.agent_memory/session_logs/final_newsletter.txt'`, `prices_path = '.agent_memory/session_logs/prices.json'`.
-           Define archive paths: `archive_newsletter_path = f'.agent_memory/archive/newsletter_{timestamp}.txt'`, `archive_prices_path = f'.agent_memory/archive/prices_{timestamp}.json'`.
-        9. SAVE & ARCHIVE:
-           - Ensure the `.agent_memory/archive` directory exists (`os.makedirs`).
-           - Append `ai_response` to `final_text`.
-           - Write `final_text` to BOTH `newsletter_path` and `archive_newsletter_path`.
-           - Copy the contents of `prices.json` (from step 1) and write it to `archive_prices_path`.
-        """
+        # TASK 2: THE EDITOR
+        editor_task = "Generate the Python script to synthesize the portfolio metrics and call the Qwen API. Strictly follow the layout, API constraints, and archiving directives defined in your editor_rules."
+        
         if ensure_and_run("Editor", editor_task, "02_editor_layer/src/summarizer.py"):
             
             # TASK 3: THE POSTMASTER
-            postmaster_task = """
-            Write a Python script to email the newsletter.
-            1. Use 'from datetime import datetime'. Target email is 'ryantandionoo@gmail.com'.
-            2. Read '.agent_memory/session_logs/final_newsletter.txt'. If missing, crash with error.
-            3. Set subject: f"Daily Portfolio Briefing | {datetime.now().strftime('%d %b %Y')}".
-            4. AUTH: Use smtplib.SMTP_SSL('smtp.gmail.com', 465). Log in with 'ryantandionoo@gmail.com' and os.getenv('GMAIL_APP_PASSWORD').
-            5. SEND: Send the email. If an exception occurs, print it and sys.exit(1) so the orchestrator knows it failed.
-            6. Print 'Email dispatched successfully'.
-            """
+            postmaster_task = "Generate the Python script to email the compiled final_newsletter.txt. Follow your postmaster_rules exactly."
             
             ensure_and_run("Postmaster", postmaster_task, "03_delivery_layer/src/email_sender.py")
