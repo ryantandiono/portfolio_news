@@ -1,0 +1,23 @@
+# Ignore all obsidian vaults besides AI Agency and Portfolio Analyzer
+.obsidian/
+.vscode/
+.git/
+.gitignore
+.env
+.env.example
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+# Ignore old archives and session logs
+.agent_memory/archive/
+.agent_memory/session_logs/
+# Ignore all node_modules folders
+node_modules/
+# Ignore all dist folders
+dist/
+# Ignore all build folders
+build/
+# Ignore all docs folders
+docs/
+# Ignore all tests folders
