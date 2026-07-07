@@ -37,5 +37,8 @@ sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname='portfolio_an
   added to PATH in `~/.bashrc`.
 - `.env` is git-ignored; `cp .env.example .env` if it is missing. Tests do not require it (the
   DB URL default already matches the dev credentials), but the bot/reports read it.
+- The `.env.example` ships a placeholder `GMAIL_RECIPIENT=you@gmail.com`. If you fill in real Gmail
+  creds but leave that placeholder, reports are emailed to `you@gmail.com`. Remove the line (it
+  falls back to `GMAIL_ADDRESS`) or set it to a real recipient.
 - Tables are auto-created at API/bot startup (`init_db`); `alembic upgrade head` is optional.
 - External network is required for real report generation (yfinance, GNews, Qwen/DashScope, Gmail).
