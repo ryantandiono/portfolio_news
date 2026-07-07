@@ -13,14 +13,12 @@ from sqlalchemy.orm import selectinload
 
 from portfolio_api.auth import get_current_user, verify_portfolio_owner
 from portfolio_api.database import get_db
-from portfolio_api.deps import verify_app_password
 from portfolio_api.models import (
     AnalysisRun,
     AnalysisStatus,
     Holding,
     Portfolio,
     PortfolioSnapshot,
-    SubscriptionTier,
     User,
 )
 from portfolio_api.schemas import ScenarioOptions
@@ -29,15 +27,10 @@ from portfolio_api.services.analysis import (
     portfolio_input_from_db,
     run_analysis_sync,
 )
-from portfolio_api.services.entitlements import check_and_increment_usage, require_monte_carlo_access
 from portfolio_api.services.jobs import enqueue_analysis
 from quant_engine.pipeline import portfolio_snapshot_hash
 
-router = APIRouter(
-    prefix="/portfolios",
-    tags=["portfolios"],
-    dependencies=[Depends(verify_app_password)],
-)
+router = APIRouter(prefix="/portfolios", tags=["portfolios"])
 
 
 class HoldingCreate(BaseModel):
@@ -393,10 +386,6 @@ async def analyze_portfolio(
         raise HTTPException(status_code=400, detail="Portfolio has no holdings")
 
     include_mc = options.monte_carlo
-    if include_mc:
-        require_monte_carlo_access(user)
-
-    await check_and_increment_usage(db, user)
 
     inp = portfolio_input_from_db(portfolio)
     snap = portfolio_snapshot_hash(inp)

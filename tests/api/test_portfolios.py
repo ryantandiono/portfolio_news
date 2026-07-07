@@ -4,7 +4,6 @@ import os
 
 import pytest
 
-os.environ.setdefault("AUTH_DISABLED", "true")
 os.environ.setdefault(
     "DATABASE_URL",
     "postgresql+asyncpg://portfolio:portfolio@localhost:5432/portfolio_analyzer",

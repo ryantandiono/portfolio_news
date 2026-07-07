@@ -17,6 +17,33 @@ def _news_payload(raw_news: dict[str, list[NewsArticle]]) -> str:
     return json.dumps(payload)
 
 
+def _price_sanity_bounds(live_market_data: dict[str, dict]) -> dict[str, dict]:
+    """Per-ticker outlier thresholds for headline price-target sanity checks."""
+    bounds: dict[str, dict] = {}
+    for ticker, metrics in live_market_data.items():
+        if not isinstance(metrics, dict):
+            continue
+        spot = metrics.get("price_usd")
+        if spot is None:
+            continue
+        try:
+            spot_f = float(spot)
+        except (TypeError, ValueError):
+            continue
+        if spot_f <= 0:
+            continue
+        bounds[ticker] = {
+            "spot_usd": round(spot_f, 6),
+            "bear_outlier_below_usd": round(spot_f * 0.25, 2),
+            "bull_outlier_above_usd": round(spot_f * 6.0, 2),
+            "notes": (
+                "Suppress headline dollar targets below bear_outlier_below_usd "
+                "(>75% drop) or above bull_outlier_above_usd (>500% gain vs spot)."
+            ),
+        }
+    return bounds
+
+
 def _enrich_portfolio_context(portfolio_context: dict) -> dict:
     """Ensure tickers and benchmark ratio fields are present for the LLM payload."""
     enriched = dict(portfolio_context)
@@ -33,7 +60,10 @@ def _enrich_portfolio_context(portfolio_context: dict) -> dict:
             "volatility_vs_benchmark_ratio",
             round(float(vol) / float(benchmark), 2),
         )
-    if enriched.get("live_market_data") and "report_as_of_utc" not in enriched:
+    live_market_data = enriched.get("live_market_data") or {}
+    if live_market_data:
+        enriched["price_sanity_bounds"] = _price_sanity_bounds(live_market_data)
+    if live_market_data and "report_as_of_utc" not in enriched:
         from datetime import datetime, timezone
 
         enriched["report_as_of_utc"] = datetime.now(timezone.utc).isoformat()

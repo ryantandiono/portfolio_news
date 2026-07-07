@@ -1,0 +1,20 @@
+.git
+.github
+.env
+.env.*
+!.env.production.example
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+.mypy_cache
+*.egg-info
+dist
+build
+node_modules
+terminals
+agent-tools
+agent-transcripts
+CURSOR_POWER_USER_GUIDE.md
+Portfolio Analyzer.md
+tests

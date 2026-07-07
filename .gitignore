@@ -1,6 +1,8 @@
 .env
-.agent_memory/archive/
-.agent_memory/session_logs/
+.env.*
+!.env.example
+!.env.production.example
+.agent_memory/
 venv/
 __pycache__/
 *.pyc
@@ -13,6 +15,10 @@ data/email_archive/
 dist/
 build/
 .DS_Store
-.agent_memory/
 cron_log.txt
 *.log
+.cursor/
+CURSOR_POWER_USER_GUIDE.md
+Portfolio Analyzer.md
+portfolio_analyzer.code-workspace
+requirements.lock

@@ -12,7 +12,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from portfolio_api.auth import get_current_user, verify_portfolio_owner
 from portfolio_api.config import settings
 from portfolio_api.database import get_db
-from portfolio_api.deps import verify_app_password
 from portfolio_api.models import User
 from portfolio_api.services.analysis import portfolio_input_from_db
 from portfolio_api.services.macro_email import send_macro_report_email
@@ -36,7 +35,6 @@ async def email_macro_report(
     body: MacroReportEmailRequest,
     user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
-    _pw: Annotated[None, Depends(verify_app_password)],
 ):
     if not settings.gmail_address or not settings.gmail_app_password:
         raise HTTPException(

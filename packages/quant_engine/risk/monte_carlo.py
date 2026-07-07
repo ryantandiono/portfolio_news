@@ -16,7 +16,6 @@ def run_monte_carlo(
     n_simulations: int = 1000,
     trading_days_per_year: int = 252,
 ) -> MonteCarloPath:
-    weights = np.array([assets[t].weight for t in tickers if t in assets and t in long_prices.columns])
     cols = [t for t in tickers if t in long_prices.columns and t in assets]
     if len(cols) == 0:
         raise ValueError("No overlapping tickers for Monte Carlo")

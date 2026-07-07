@@ -6,7 +6,6 @@ import asyncio
 import logging
 import uuid
 
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from portfolio_api.database import async_session
 from portfolio_api.services.analysis import execute_analysis_job

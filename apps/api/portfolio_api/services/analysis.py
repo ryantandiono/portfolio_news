@@ -10,9 +10,8 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from portfolio_api.models import AnalysisRun, AnalysisStatus, Holding as DbHolding, Portfolio, SubscriptionTier, User
+from portfolio_api.models import AnalysisRun, AnalysisStatus, Portfolio
 from quant_engine import run_analysis
-from quant_engine.pipeline import portfolio_snapshot_hash
 from quant_engine.models import Holding as QHolding, PortfolioInput
 
 logger = logging.getLogger(__name__)

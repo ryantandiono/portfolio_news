@@ -1,6 +1,9 @@
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from quant_engine.news.qwen_client import resolve_qwen_base_url
 
 # Repo root .env (make api runs from apps/api)
 _ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
@@ -13,17 +16,6 @@ class Settings(BaseSettings):
     )
 
     database_url: str = "postgresql+asyncpg://portfolio:portfolio@localhost:5432/portfolio_analyzer"
-    cors_origins: str = "http://localhost:3000"
-    auth_disabled: bool = True
-    personal_mode: bool = True
-    app_password: str = ""
-    clerk_issuer: str = ""
-    clerk_jwks_url: str = ""
-    stripe_secret_key: str = ""
-    stripe_webhook_secret: str = ""
-    stripe_pro_price_id: str = ""
-    free_tier_monthly_runs: int = 5
-    redis_url: str = "redis://localhost:6379/0"
     qwen_api_key: str = ""
     qwen_model: str = "qwen3.6-flash"
     qwen_base_url: str = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
@@ -31,6 +23,13 @@ class Settings(BaseSettings):
     gmail_address: str = ""
     gmail_app_password: str = ""
     gmail_recipient: str = ""
+    telegram_bot_token: str = ""
+    telegram_allowed_chat_id: int = 0
+
+    @field_validator("qwen_base_url")
+    @classmethod
+    def normalize_qwen_base_url(cls, value: str) -> str:
+        return resolve_qwen_base_url(value)
 
 
 settings = Settings()

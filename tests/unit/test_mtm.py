@@ -56,6 +56,37 @@ def test_jk_ignores_wrong_currency_still_converts_from_idr_quote():
     assert usd_usd_field == pytest.approx(usd_idr, rel=1e-6)
 
 
+def test_crypto_quantity_multiplies_usd_price():
+    holdings = [Holding(ticker="BTC-USD", quantity=0.153, currency="USD")]
+    close = pd.DataFrame({"BTC-USD": [100_000.0]}, index=["2026-01-01"])
+
+    total, assets = compute_mtm_and_weights(holdings, close)
+
+    assert total == pytest.approx(15_300.0, rel=1e-6)
+    assert assets["BTC-USD"].mtm_usd == pytest.approx(15_300.0, rel=1e-6)
+
+
+def test_bare_crypto_fetches_yahoo_usd_pair():
+    from quant_engine.data.prices import fetch_close_prices
+
+    class Provider:
+        requested: list[str]
+
+        def __init__(self) -> None:
+            self.requested = []
+
+        def fetch_history(self, ticker: str, period: str) -> pd.Series:
+            self.requested.append(ticker)
+            return pd.Series([100_000.0], index=["2026-01-01"])
+
+    provider = Provider()
+    close, failed, _ = fetch_close_prices(["BTC"], provider=provider, max_workers=1)
+
+    assert provider.requested == ["BTC-USD"]
+    assert failed == []
+    assert close["BTC"].iloc[-1] == 100_000.0
+
+
 def test_eur_multiply_usd_per_eur():
     provider = _FakeProvider()
     assert native_amount_to_usd(100.0, "EUR", provider) == pytest.approx(116.0, rel=1e-6)

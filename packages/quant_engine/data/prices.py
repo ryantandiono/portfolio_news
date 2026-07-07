@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import pandas as pd
 
 from quant_engine.data.providers import YFinanceProvider, get_market_data_provider
+from quant_engine.data.symbols import normalize_market_ticker
 
 
 def normalize_index_to_string_dates(series: pd.Series) -> pd.Series:
@@ -33,7 +34,7 @@ def _fetch_one_ticker(
         if series is not None and not series.empty:
             return ticker, normalize_index_to_string_dates(series)
     try:
-        hist = provider.fetch_history(ticker, period=period)
+        hist = provider.fetch_history(normalize_market_ticker(ticker), period=period)
         if hist.empty:
             return ticker, None
         return ticker, normalize_index_to_string_dates(hist)

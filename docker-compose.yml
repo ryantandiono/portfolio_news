@@ -2,6 +2,7 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
+      # Dev-only credentials — do not expose this compose file to the public internet.
       POSTGRES_USER: portfolio
       POSTGRES_PASSWORD: portfolio
       POSTGRES_DB: portfolio_analyzer
@@ -15,16 +16,6 @@ services:
       timeout: 5s
       retries: 5
 
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
-
   api:
     build:
       context: .
@@ -35,12 +26,8 @@ services:
       - .env
     environment:
       DATABASE_URL: postgresql+asyncpg://portfolio:portfolio@postgres:5432/portfolio_analyzer
-      REDIS_URL: redis://redis:6379/0
-      AUTH_DISABLED: "true"
     depends_on:
       postgres:
-        condition: service_healthy
-      redis:
         condition: service_healthy
     volumes:
       - ./packages:/app/packages

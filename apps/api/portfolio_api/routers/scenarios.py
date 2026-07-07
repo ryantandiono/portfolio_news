@@ -1,4 +1,4 @@
-"""Scenario catalog for dashboard UI."""
+"""Scenario catalog for optional API clients."""
 
 from fastapi import APIRouter
 

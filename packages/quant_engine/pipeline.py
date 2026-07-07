@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 from typing import Any
 
-import pandas as pd
 
 from quant_engine.data.prices import align_close_prices, fetch_close_prices, fetch_long_history
 from quant_engine.models import AnalysisResult, PortfolioInput

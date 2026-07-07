@@ -8,7 +8,6 @@ from pydantic import BaseModel, Field
 from portfolio_api.auth import get_current_user
 from portfolio_api.models import User
 from portfolio_api.schemas import ScenarioOptions
-from portfolio_api.services.entitlements import require_monte_carlo_access
 from quant_engine import run_analysis
 from quant_engine.models import Holding, PortfolioInput
 
@@ -26,8 +25,6 @@ async def quick_analyze(
     body: QuickAnalyzeRequest,
     user: Annotated[User, Depends(get_current_user)],
 ):
-    if body.monte_carlo:
-        require_monte_carlo_access(user)
     if not body.holdings:
         raise HTTPException(status_code=400, detail="holdings required")
 
